@@ -1,0 +1,168 @@
+// schema.prisma — source de vérité unique du schéma DB ScoreLens
+// Toute modification passe par `prisma migrate dev` — jamais d'édition manuelle côté Supabase.
+
+generator client {
+  provider             = "prisma-client-py"
+  interface            = "asyncio"
+  recursive_type_depth = 5
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// institutionId est présent partout dès la v1 (une seule ligne dans Institution
+// pour l'instant) — assurance pas chère pour un futur multi-tenant.
+
+model Institution {
+  id        String   @id @default(uuid())
+  nom       String
+  type      String // banque | microfinance | societe_credit
+  seuils    Json? // seuils de décision — réservé pour une future config par institution (v1 : seuils fixes dans scoring_service.py)
+  createdAt DateTime @default(now())
+
+  utilisateurs Profile[]
+  clients      Client[]
+  bulkImports  BulkImport[]
+
+  @@map("institutions")
+}
+
+// Table "profiles" liée à auth.users (géré par Supabase Auth) — id = auth.users.id
+model Profile {
+  id            String   @id
+  institutionId String
+  nom           String
+  role          Role
+  actif         Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  institution  Institution         @relation(fields: [institutionId], references: [id])
+  applications CreditApplication[]
+  bulkImports  BulkImport[]
+  auditLogs    AuditLog[]
+
+  @@index([institutionId])
+  @@map("profiles")
+}
+
+enum Role {
+  AGENT_CREDIT
+  ANALYSTE
+  ADMIN_INSTITUTION
+  SUPER_ADMIN
+}
+
+model Client {
+  id                 String   @id @default(uuid())
+  institutionId      String
+  referenceExterne   String?
+  nom                String
+  revenusMensuels    Float
+  chargesMensuelles  Float
+  historiquePaiement Json // structuré selon les features du modèle XGBoost
+  createdAt          DateTime @default(now())
+
+  institution  Institution         @relation(fields: [institutionId], references: [id])
+  applications CreditApplication[]
+
+  @@index([institutionId])
+  @@map("clients")
+}
+
+model CreditApplication {
+  id            String   @id @default(uuid())
+  clientId      String
+  agentId       String // = Profile.id
+  institutionId String
+  source        Source
+  statut        Statut   @default(EN_ATTENTE)
+  createdAt     DateTime @default(now())
+
+  client Client  @relation(fields: [clientId], references: [id])
+  agent  Profile @relation(fields: [agentId], references: [id])
+  score  Score?
+
+  @@index([institutionId])
+  @@index([clientId])
+  @@map("credit_applications")
+}
+
+enum Source {
+  FORMULAIRE
+  IMPORT
+}
+
+enum Statut {
+  EN_ATTENTE
+  SCORE
+  APPROUVE
+  REJETE
+  EN_REVISION
+}
+
+model Score {
+  id             String   @id @default(uuid())
+  applicationId  String   @unique
+  classeRisque   String // good | standard | poor
+  probaGood      Float
+  probaStandard  Float
+  probaPoor      Float
+  recommandation String // approuver | rejeter | revision_manuelle
+  modelVersion   String
+  createdAt      DateTime @default(now())
+
+  application CreditApplication @relation(fields: [applicationId], references: [id])
+  explanation Explanation?
+
+  @@map("scores")
+}
+
+model Explanation {
+  id           String   @id @default(uuid())
+  scoreId      String   @unique
+  texteFr      String   @db.Text
+  facteursCles Json // top facteurs SHAP
+  createdAt    DateTime @default(now())
+
+  score Score @relation(fields: [scoreId], references: [id])
+
+  @@map("explanations")
+}
+
+model BulkImport {
+  id              String   @id @default(uuid())
+  institutionId   String
+  uploadedBy      String // Profile.id
+  fichierOriginal String
+  statut          String   @default("en_attente") // en_attente | en_cours | termine | erreur
+  nbLignesTotal   Int      @default(0)
+  nbSucces        Int      @default(0)
+  nbErreurs       Int      @default(0)
+  erreursDetail   Json?
+  createdAt       DateTime @default(now())
+
+  institution Institution @relation(fields: [institutionId], references: [id])
+  agent       Profile     @relation(fields: [uploadedBy], references: [id])
+
+  @@index([institutionId])
+  @@map("bulk_imports")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid())
+  userId       String // Profile.id
+  action       String
+  entite       String
+  entiteId     String
+  donneesAvant Json?
+  donneesApres Json?
+  createdAt    DateTime @default(now())
+
+  utilisateur Profile @relation(fields: [userId], references: [id])
+
+  @@index([entite, entiteId])
+  @@map("audit_logs")
+}
