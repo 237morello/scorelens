@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 ChatRole = Literal["user", "assistant"]
 
@@ -27,3 +28,26 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     reply: str
     model: str
+
+
+# --------------------------------------------------------------------------- #
+# Persistance des messages de chat par projet ("session") — /api/projects/{id}/messages
+# --------------------------------------------------------------------------- #
+
+
+class ChatMessageCreate(BaseModel):
+    role: ChatRole
+    content: str = Field(min_length=1, max_length=8000)
+    file_name: str | None = Field(default=None, max_length=255, alias="fileName")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class ChatMessageOut(BaseModel):
+    id: str
+    role: ChatRole
+    content: str
+    file_name: str | None = Field(default=None, alias="fileName")
+    created_at: datetime = Field(alias="createdAt")
+
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True)

@@ -81,6 +81,15 @@ export interface ProjectStats {
   last_activity: string | null
 }
 
+/** Message de chat persisté pour un projet ("session") — /api/projects/{id}/messages */
+export interface ChatMessageRecord {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  fileName: string | null
+  createdAt: string
+}
+
 export type ProjectHistoryItem =
   | {
       type: 'application'

@@ -49,10 +49,28 @@ model Project {
   owner        Profile             @relation(fields: [ownerId], references: [id])
   applications CreditApplication[]
   bulkImports  BulkImport[]
+  chatMessages ChatMessage[]
 
   @@index([institutionId, ownerId])
   @@index([ownerId, archived])
   @@map("projects")
+}
+
+// Historique du chat IA d'un projet ("session"). Persisté pour survivre au
+// rechargement — le fil de conversation appartient au projet, supprimé en
+// cascade avec lui (cohérent avec "Supprimer la session" côté sidebar).
+model ChatMessage {
+  id        String   @id @default(uuid())
+  projectId String
+  role      String // 'user' | 'assistant'
+  content   String   @db.Text
+  fileName  String? // nom du fichier CSV joint à ce message, le cas échéant
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+  @@map("chat_messages")
 }
 
 // Table "profiles" liée à auth.users (géré par Supabase Auth) — id = auth.users.id

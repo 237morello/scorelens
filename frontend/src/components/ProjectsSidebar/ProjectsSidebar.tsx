@@ -31,10 +31,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import { useAuth } from '@/hooks/useAuth'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { Project } from '@/types/api'
@@ -50,7 +48,6 @@ const dateFormatter = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 
 export function ProjectsSidebar({ activeProjectId }: ProjectsSidebarProps) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const { user } = useAuth()
 
   const [dialog, setDialog] = useState<ProjectMutationMode | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<Project | null>(null)
@@ -95,8 +92,6 @@ export function ProjectsSidebar({ activeProjectId }: ProjectsSidebarProps) {
     onError: (error) => toast.error('Suppression impossible', { description: (error as Error).message }),
   })
 
-  const displayName = user?.user_metadata?.nom ?? user?.email?.split('@')[0] ?? 'Vous'
-
   const { recents, archived } = useMemo(() => {
     const all = projectsQuery.data ?? []
     const q = search.trim().toLowerCase()
@@ -109,8 +104,8 @@ export function ProjectsSidebar({ activeProjectId }: ProjectsSidebarProps) {
 
   return (
     <>
-      <Sidebar side="left" collapsible="none" className="border-r sticky top-0 h-svh shrink-0">
-        <SidebarHeader className="gap-2.5 px-3 pb-1 pt-3">
+      <div className="bg-sidebar flex h-full min-h-0 flex-col border-r">
+        <div className="flex flex-col gap-2.5 px-3 pb-1 pt-3">
           <Button
             className="h-9 w-full justify-center gap-2 font-medium shadow-sm"
             onClick={() => setDialog({ mode: 'create' })}
@@ -127,9 +122,9 @@ export function ProjectsSidebar({ activeProjectId }: ProjectsSidebarProps) {
               className="text-sidebar-foreground placeholder:text-muted-foreground/70 w-full border-0 bg-transparent text-[13px] outline-none"
             />
           </label>
-        </SidebarHeader>
+        </div>
 
-        <SidebarContent className="gap-0 px-2 py-1">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1">
           <SectionLabel>Récentes</SectionLabel>
 
           <div className="flex flex-col gap-0.5">
@@ -183,20 +178,8 @@ export function ProjectsSidebar({ activeProjectId }: ProjectsSidebarProps) {
               )}
             </div>
           )}
-        </SidebarContent>
-
-        <SidebarFooter className="border-sidebar-border/50 border-t p-2.5">
-          <div className="flex items-center gap-2.5 px-1">
-            <div className="bg-primary/15 text-primary grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold uppercase">
-              {displayName.slice(0, 1)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-sidebar-foreground truncate text-[13px] font-medium">{displayName}</div>
-              <div className="text-muted-foreground truncate text-[11.5px]">{user?.email}</div>
-            </div>
-          </div>
-        </SidebarFooter>
-      </Sidebar>
+        </div>
+      </div>
 
       <ProjectFormDialog
         open={!!dialog}

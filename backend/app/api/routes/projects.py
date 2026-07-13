@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.deps import get_audit_service, get_current_profile
 from app.db import db
+from app.schemas.chat import ChatMessageCreate, ChatMessageOut
 from app.schemas.project import ProjectCreate, ProjectOut, ProjectStats, ProjectUpdate
 from app.services.audit_service import AuditService
 from prisma.models import Profile, Project
@@ -202,3 +203,40 @@ async def get_project_history(
 
     history.sort(key=lambda h: h["createdAt"], reverse=True)
     return history[:take]
+
+
+@router.get("/{project_id}/messages", response_model=list[ChatMessageOut])
+async def list_chat_messages(
+    project_id: str,
+    profile: Profile = Depends(get_current_profile),
+) -> list[ChatMessageOut]:
+    """Historique du chat de la session — permet de le restaurer après un rechargement."""
+    project = await _load_owned_project(project_id, profile)
+    messages = await db.chatmessage.find_many(
+        where={"projectId": project.id},
+        order={"createdAt": "asc"},
+    )
+    return [ChatMessageOut.model_validate(m) for m in messages]
+
+
+@router.post(
+    "/{project_id}/messages", response_model=ChatMessageOut, status_code=status.HTTP_201_CREATED
+)
+async def create_chat_message(
+    project_id: str,
+    payload: ChatMessageCreate,
+    profile: Profile = Depends(get_current_profile),
+) -> ChatMessageOut:
+    """Persiste un tour de conversation (utilisateur ou assistant). Pas d'AuditLog :
+    le chat n'est pas une action métier de scoring (règle #1 de CLAUDE.md ne s'applique
+    qu'à CreditApplication/Score/changement de statut)."""
+    project = await _load_owned_project(project_id, profile)
+    message = await db.chatmessage.create(
+        data={
+            "projectId": project.id,
+            "role": payload.role,
+            "content": payload.content,
+            "fileName": payload.file_name,
+        }
+    )
+    return ChatMessageOut.model_validate(message)
