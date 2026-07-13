@@ -1,5 +1,6 @@
 # --- Backend (Python) ---
 backend/venv/
+backend/venv-wsl/
 backend/.venv/
 backend/__pycache__/
 **/__pycache__/
@@ -7,6 +8,7 @@ backend/__pycache__/
 backend/.pytest_cache/
 backend/prisma/prisma_client_py/
 backend/app/ml/*.pkl
+backend/app/ml/*.joblib
 !backend/app/ml/.gitkeep
 backend/.env
 backend/*.egg-info/
@@ -17,6 +19,7 @@ frontend/dist/
 frontend/.vite/
 frontend/*.local
 frontend/.env
+frontend/test-data/
 
 # --- Outils locaux ---
 .claude/settings.local.json

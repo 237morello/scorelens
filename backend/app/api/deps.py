@@ -4,15 +4,16 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from app.core.security import decode_supabase_jwt
 from app.db import db
 from app.services.audit_service import AuditService
+from app.services.chat_service import ChatService
 from app.services.explanation_service import ExplanationService
-from app.services.scoring_service import ScoringService
+from app.services.scoring_service_v21 import ScoringServiceV21
 from prisma.models import Profile
 
 bearer_scheme = HTTPBearer()
 
 
-def get_scoring_service(request: Request) -> ScoringService:
-    return request.app.state.scoring_service
+def get_scoring_service_v21(request: Request) -> ScoringServiceV21:
+    return request.app.state.scoring_service_v21
 
 
 def get_explanation_service(request: Request) -> ExplanationService:
@@ -21,6 +22,10 @@ def get_explanation_service(request: Request) -> ExplanationService:
 
 def get_audit_service(request: Request) -> AuditService:
     return request.app.state.audit_service
+
+
+def get_chat_service(request: Request) -> ChatService:
+    return request.app.state.chat_service
 
 
 async def get_current_profile(

@@ -1,111 +1,212 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Design system ScoreLens — charte « Claude » : fonds crème chauds, accent vert
+   innovant (#17A06A clair / #35D08A sombre, distinct du vert sémantique « good »).
+   Neutres à légère dominante chaude (hue ~80-90), pas de gris froid.
+   Clair et sombre traités avec le même soin. Tokens dédiés au scoring crédit. */
+
+@theme inline {
+    --font-heading: 'Geist Variable', system-ui, sans-serif;
+    --font-sans: 'Geist Variable', system-ui, sans-serif;
+    --font-mono: ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Consolas, monospace;
+
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+
+    --color-brand: var(--brand);
+    --color-brand-foreground: var(--brand-foreground);
+
+    /* Sémantique scoring — utilisée par ScoreBadge, ScoreProbabilityBar et les tables. */
+    --color-score-good: var(--score-good);
+    --color-score-good-bg: var(--score-good-bg);
+    --color-score-good-fg: var(--score-good-fg);
+    --color-score-standard: var(--score-standard);
+    --color-score-standard-bg: var(--score-standard-bg);
+    --color-score-standard-fg: var(--score-standard-fg);
+    --color-score-poor: var(--score-poor);
+    --color-score-poor-bg: var(--score-poor-bg);
+    --color-score-poor-fg: var(--score-poor-fg);
+
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* ----------------------------------------------------------------------------
+   Light mode — fond crème chaud (#F4F1EA), sidebar plus dense, cartes ivoire.
+   Charte Claude, accent vert #17A06A.
+   ---------------------------------------------------------------------------- */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+    --radius: 0.5rem;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+    --background: oklch(0.956 0.006 90);    /* #F4F1EA — crème chaud */
+    --foreground: oklch(0.275 0.006 70);    /* #2A2621 — anthracite chaud */
+    --card: oklch(0.986 0.003 90);          /* #FCFBF7 — ivoire */
+    --card-foreground: oklch(0.275 0.006 70);
+    --popover: oklch(0.986 0.003 90);
+    --popover-foreground: oklch(0.275 0.006 70);
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+    /* Brand = vert innovant #17A06A — CTA, focus ring, éléments actifs */
+    --brand: oklch(0.628 0.135 158);
+    --brand-foreground: oklch(0.99 0.005 120);
+    --primary: oklch(0.628 0.135 158);
+    --primary-foreground: oklch(0.99 0.005 120);
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+    --secondary: oklch(0.966 0.006 88);     /* #F6F3EC */
+    --secondary-foreground: oklch(0.30 0.006 70);
+    --muted: oklch(0.966 0.006 88);
+    --muted-foreground: oklch(0.605 0.010 80); /* #8C8578 */
+    --accent: oklch(0.966 0.006 88);
+    --accent-foreground: oklch(0.30 0.006 70);
+
+    --destructive: oklch(0.58 0.19 28);
+    --border: oklch(0.898 0.010 85);        /* #E4DFD3 */
+    --input: oklch(0.898 0.010 85);
+    --ring: oklch(0.628 0.135 158);
+
+    --chart-1: oklch(0.628 0.135 158);      /* vert accent */
+    --chart-2: oklch(0.70 0.13 70);         /* ambre */
+    --chart-3: oklch(0.58 0.19 28);         /* terracotta */
+    --chart-4: oklch(0.55 0.12 240);        /* bleu */
+    --chart-5: oklch(0.60 0.11 300);        /* violet */
+
+    --sidebar: oklch(0.928 0.008 88);       /* #ECE8DE — rail crème plus dense */
+    --sidebar-foreground: oklch(0.30 0.006 70);
+    --sidebar-primary: oklch(0.628 0.135 158);
+    --sidebar-primary-foreground: oklch(0.99 0.005 120);
+    --sidebar-accent: oklch(0.986 0.003 90); /* item survolé/actif = carte ivoire */
+    --sidebar-accent-foreground: oklch(0.24 0.006 70);
+    --sidebar-border: oklch(0.885 0.011 85);
+    --sidebar-ring: oklch(0.628 0.135 158);
+
+    --score-good: oklch(0.62 0.13 158);
+    --score-good-bg: oklch(0.945 0.03 150);
+    --score-good-fg: oklch(0.44 0.11 158);
+
+    --score-standard: oklch(0.64 0.11 75);
+    --score-standard-bg: oklch(0.945 0.035 80);
+    --score-standard-fg: oklch(0.46 0.10 65);
+
+    --score-poor: oklch(0.58 0.19 28);
+    --score-poor-bg: oklch(0.93 0.035 35);
+    --score-poor-fg: oklch(0.46 0.15 28);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+/* ----------------------------------------------------------------------------
+   Dark mode — noir chaud (#1B1917), sidebar plus sombre que le contenu,
+   accent vert #35D08A. Neutres à légère dominante chaude, pas de gris froid.
+   ---------------------------------------------------------------------------- */
+.dark {
+    --background: oklch(0.205 0.004 70);    /* #1B1917 — noir chaud */
+    --foreground: oklch(0.928 0.008 88);    /* #EDE8DE — crème */
+    --card: oklch(0.262 0.005 65);          /* #26221D */
+    --card-foreground: oklch(0.928 0.008 88);
+    --popover: oklch(0.262 0.005 65);
+    --popover-foreground: oklch(0.928 0.008 88);
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
+    --brand: oklch(0.775 0.145 160);        /* #35D08A — vert plus clair sur fond sombre */
+    --brand-foreground: oklch(0.22 0.04 160);
+    --primary: oklch(0.775 0.145 160);
+    --primary-foreground: oklch(0.22 0.04 160);
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
+    --secondary: oklch(0.235 0.004 70);
+    --secondary-foreground: oklch(0.928 0.008 88);
+    --muted: oklch(0.230 0.005 65);
+    --muted-foreground: oklch(0.635 0.010 82); /* #9A9284 */
+    --accent: oklch(0.235 0.004 70);
+    --accent-foreground: oklch(0.928 0.008 88);
 
-body {
-  margin: 0;
-}
+    --destructive: oklch(0.62 0.19 28);
+    --border: oklch(0.315 0.007 75);        /* #332F28 */
+    --input: oklch(0.315 0.007 75);
+    --ring: oklch(0.775 0.145 160);
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
-}
+    --chart-1: oklch(0.775 0.145 160);
+    --chart-2: oklch(0.75 0.13 70);
+    --chart-3: oklch(0.68 0.19 30);
+    --chart-4: oklch(0.62 0.12 240);
+    --chart-5: oklch(0.66 0.11 300);
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
+    --sidebar: oklch(0.168 0.003 60);       /* #151312 — plus sombre que le fond */
+    --sidebar-foreground: oklch(0.88 0.008 85);
+    --sidebar-primary: oklch(0.775 0.145 160);
+    --sidebar-primary-foreground: oklch(0.22 0.04 160);
+    --sidebar-accent: oklch(0.262 0.005 65); /* item survolé/actif = carte */
+    --sidebar-accent-foreground: oklch(0.96 0.006 85);
+    --sidebar-border: oklch(0.245 0.005 65);
+    --sidebar-ring: oklch(0.775 0.145 160);
+
+    --score-good: oklch(0.775 0.145 160);
+    --score-good-bg: oklch(0.30 0.06 155);
+    --score-good-fg: oklch(0.86 0.13 158);
+
+    --score-standard: oklch(0.78 0.12 80);
+    --score-standard-bg: oklch(0.32 0.06 70);
+    --score-standard-fg: oklch(0.87 0.11 80);
+
+    --score-poor: oklch(0.68 0.19 30);
+    --score-poor-bg: oklch(0.32 0.08 30);
+    --score-poor-fg: oklch(0.86 0.12 30);
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+    body {
+        @apply bg-background text-foreground;
+        font-feature-settings: 'ss01', 'cv11';
+    }
+
+    html {
+        @apply font-sans antialiased;
+    }
+
+    /* Chiffres alignés en colonne — indispensable dans les tables et cartes de scoring. */
+    .tabular-nums,
+    table,
+    [data-slot="table"] {
+        font-variant-numeric: tabular-nums;
+    }
 }

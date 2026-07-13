@@ -26,8 +26,33 @@ model Institution {
   utilisateurs Profile[]
   clients      Client[]
   bulkImports  BulkImport[]
+  projects     Project[]
 
   @@map("institutions")
+}
+
+// Project : espace de travail regroupant les analyses (dossiers + imports)
+// pour un utilisateur donné. Introduit en v1 pour permettre à un agent de
+// segmenter ses travaux (portefeuille A, campagne B, etc.). institutionId
+// conservé pour cohérence multi-tenant future.
+model Project {
+  id            String   @id @default(uuid())
+  institutionId String
+  ownerId       String // Profile.id
+  nom           String
+  description   String?
+  archived      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution  Institution         @relation(fields: [institutionId], references: [id])
+  owner        Profile             @relation(fields: [ownerId], references: [id])
+  applications CreditApplication[]
+  bulkImports  BulkImport[]
+
+  @@index([institutionId, ownerId])
+  @@index([ownerId, archived])
+  @@map("projects")
 }
 
 // Table "profiles" liée à auth.users (géré par Supabase Auth) — id = auth.users.id
@@ -43,6 +68,7 @@ model Profile {
   applications CreditApplication[]
   bulkImports  BulkImport[]
   auditLogs    AuditLog[]
+  projects     Project[]
 
   @@index([institutionId])
   @@map("profiles")
@@ -77,16 +103,22 @@ model CreditApplication {
   clientId      String
   agentId       String // = Profile.id
   institutionId String
+  projectId     String? // nullable en transition — voir migration de backfill
+  bulkImportId  String? // lien direct vers l'import qui a créé ce dossier (source=IMPORT)
   source        Source
   statut        Statut   @default(EN_ATTENTE)
   createdAt     DateTime @default(now())
 
-  client Client  @relation(fields: [clientId], references: [id])
-  agent  Profile @relation(fields: [agentId], references: [id])
-  score  Score?
+  client     Client      @relation(fields: [clientId], references: [id])
+  agent      Profile     @relation(fields: [agentId], references: [id])
+  project    Project?    @relation(fields: [projectId], references: [id])
+  bulkImport BulkImport? @relation(fields: [bulkImportId], references: [id])
+  score      Score?
 
   @@index([institutionId])
   @@index([clientId])
+  @@index([projectId])
+  @@index([bulkImportId])
   @@map("credit_applications")
 }
 
@@ -136,7 +168,9 @@ model BulkImport {
   id              String   @id @default(uuid())
   institutionId   String
   uploadedBy      String // Profile.id
+  projectId       String? // nullable en transition — voir migration de backfill
   fichierOriginal String
+  prompt          String?  @db.Text // prompt utilisateur associé à l'import (interprété via Groq)
   statut          String   @default("en_attente") // en_attente | en_cours | termine | erreur
   nbLignesTotal   Int      @default(0)
   nbSucces        Int      @default(0)
@@ -144,10 +178,13 @@ model BulkImport {
   erreursDetail   Json?
   createdAt       DateTime @default(now())
 
-  institution Institution @relation(fields: [institutionId], references: [id])
-  agent       Profile     @relation(fields: [uploadedBy], references: [id])
+  institution  Institution         @relation(fields: [institutionId], references: [id])
+  agent        Profile             @relation(fields: [uploadedBy], references: [id])
+  project      Project?            @relation(fields: [projectId], references: [id])
+  applications CreditApplication[]
 
   @@index([institutionId])
+  @@index([projectId])
   @@map("bulk_imports")
 }
 

@@ -25,6 +25,7 @@ class ApplicationCreate(BaseModel):
 
     client: ClientCreate
     source: SourceEnum = SourceEnum.FORMULAIRE
+    project_id: str | None = Field(default=None, alias="projectId")
 
     model_config = ConfigDict(populate_by_name=True)
 

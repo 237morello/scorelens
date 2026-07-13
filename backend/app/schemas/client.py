@@ -2,22 +2,38 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.scoring_v2 import CreditMix, PaymentBehaviour, PaymentOfMinAmount
 
-class HistoriquePaiementEntry(BaseModel):
-    """Une entrée de l'historique de paiement — structure alignée sur les features du modèle XGBoost.
 
-    TODO(pipeline ML): verrouiller les champs exacts une fois le pipeline d'entraînement partagé.
+class ClientFeatures(BaseModel):
+    """Saisie du formulaire manuel (14 champs) — un snapshot unique, expansé
+    en interne sur MIN_HISTORY_MONTHS mois pour le scoring v2.1 (voir
+    `applications.py::_expand_single_snapshot`). Les types réutilisent les
+    Literal de `scoring_v2` pour rester cohérents avec MonthlySnapshot.
     """
 
-    model_config = ConfigDict(extra="allow")
+    age: float
+    annual_income: float
+    monthly_inhand_salary: float
+    outstanding_debt: float
+    total_emi_per_month: float
+    credit_utilization_ratio: float
+    interest_rate: float
+    delay_from_due_date: float
+    num_of_delayed_payment: float
+    credit_history_months: float
+    num_credit_inquiries: float
+    credit_mix: CreditMix
+    payment_of_min_amount: PaymentOfMinAmount
+    payment_behaviour: PaymentBehaviour
 
 
 class ClientCreate(BaseModel):
     reference_externe: str | None = Field(default=None, alias="referenceExterne")
     nom: str = Field(min_length=1, max_length=200)
-    revenus_mensuels: float = Field(alias="revenusMensuels", ge=0)
-    charges_mensuelles: float = Field(alias="chargesMensuelles", ge=0)
-    historique_paiement: list[HistoriquePaiementEntry] = Field(alias="historiquePaiement")
+    # Verrouillé sur le pipeline d'entraînement (data-project/eda_scoring.ipynb) —
+    # revenusMensuels/chargesMensuelles sont dérivés côté serveur à partir de ces champs.
+    historique_paiement: ClientFeatures = Field(alias="historiquePaiement")
 
     model_config = ConfigDict(populate_by_name=True)
 

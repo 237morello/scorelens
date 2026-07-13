@@ -1,9 +1,8 @@
-"""Génération de l'explication en français via Ollama (local), à partir des facteurs SHAP."""
+"""Explication du score — texte générique basé sur les facteurs SHAP (sans dépendance Ollama)."""
 
-import httpx
 from pydantic import BaseModel
 
-from app.services.scoring_service import ScoreResult
+from app.services.scoring_service_v21 import ScoreResultV21
 
 
 class ExplanationResult(BaseModel):
@@ -12,30 +11,51 @@ class ExplanationResult(BaseModel):
 
 
 class ExplanationService:
-    def __init__(self, host: str, model: str) -> None:
-        self._host = host.rstrip("/")
-        self._model = model
+    """Service d'explication — retourne un texte générique basé sur les SHAP values."""
 
-    def _build_prompt(self, score: ScoreResult) -> str:
-        return (
-            "Explique en français, en 2-3 phrases claires pour un agent de crédit, "
-            f"pourquoi ce dossier a été classé '{score.classe_risque}' "
-            f"(recommandation : {score.recommandation}). "
-            f"Facteurs clés : {score.facteurs_cles}."
+    def __init__(self) -> None:
+        pass
+
+    @staticmethod
+    def _build_explanation(score: ScoreResultV21) -> str:
+        """Explication textuelle simple basée sur la classe, la recommandation et les facteurs SHAP."""
+        classe_labels = {
+            "good": "Bon",
+            "standard": "Standard",
+            "poor": "Mauvais",
+        }
+        classe = classe_labels.get(score.classe_risque, score.classe_risque.title())
+
+        recomm_labels = {
+            "approuver": "approuver",
+            "rejeter": "rejeter",
+            "revision_manuelle": "revoir manuellement",
+        }
+        recomm = recomm_labels.get(score.recommandation, score.recommandation)
+
+        facteurs_text = ""
+        if score.facteurs_cles:
+            top_3 = score.facteurs_cles[:3]
+            facteurs_list = ", ".join(f"{f['feature']}" for f in top_3)
+            facteurs_text = f" Principaux facteurs : {facteurs_list}."
+        else:
+            facteurs_text = " Aucun facteur dominant identifié."
+
+        escalade_text = (
+            " ⚠️ Ce dossier dépasse le seuil d'alerte et nécessite une revue renforcée."
+            if score.escalade
+            else ""
         )
 
-    async def generate(self, score: ScoreResult) -> ExplanationResult:
-        prompt = self._build_prompt(score)
+        return (
+            f"Client classé {classe} avec recommandation de {recomm}. "
+            f"Probabilités : Good {score.proba_good:.0%}, Standard {score.proba_standard:.0%}, "
+            f"Poor {score.proba_poor:.0%}.{facteurs_text}{escalade_text}"
+        )
 
-        async with httpx.AsyncClient(base_url=self._host, timeout=30.0) as client:
-            response = await client.post(
-                "/api/generate",
-                json={"model": self._model, "prompt": prompt, "stream": False},
-            )
-            response.raise_for_status()
-            data = response.json()
-
+    async def generate(self, score: ScoreResultV21) -> ExplanationResult:
+        """Génère une explication textuelle et retourne les facteurs SHAP."""
         return ExplanationResult(
-            texte_fr=data["response"].strip(),
+            texte_fr=self._build_explanation(score),
             facteurs_cles=score.facteurs_cles,
         )

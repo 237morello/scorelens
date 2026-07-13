@@ -8,19 +8,20 @@ class Settings(BaseSettings):
 
     # Supabase
     supabase_url: str
-    supabase_jwt_secret: str
+    # URL du JWKS pour vérifier les JWT signés en ES256/RS256 (nouveau format Supabase).
+    supabase_jwks_url: str
 
     # Prisma / Postgres — lues directement par le client Prisma via DATABASE_URL,
     # exposées ici uniquement si le code applicatif en a besoin explicitement.
     database_url: str
 
-    # Ollama (explications FR)
-    ollama_host: str = "http://localhost:11434"
-    ollama_model: str = "llama3.1"
+    # Cerebras (assistant chat — API compatible OpenAI)
+    cerebras_api_key: str = ""
+    cerebras_model: str = "llama-3.1-8b"
 
-    # Modèle ML
-    ml_model_path: str = "app/ml/model.pkl"
-    ml_model_version: str = "dev"
+    # Modèle ML v2.1 (Frank & Hall ordinal sur agrégations client) — seul modèle en service.
+    ml_model_v21_path: str = "app/ml/model_v2_1.joblib"
+    ml_model_v21_version: str = "v2.1-customer-aggregated-ordinal"
 
     # CORS
     frontend_origin: str = "http://localhost:5173"

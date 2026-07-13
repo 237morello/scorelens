@@ -1,47 +1,61 @@
 import pytest
 
 from app.services.explanation_service import ExplanationService
-from app.services.scoring_service import ScoreResult
+from app.services.scoring_service_v21 import ScoreResultV21
 
 
-def _score() -> ScoreResult:
-    return ScoreResult(
+def _score(**overrides) -> ScoreResultV21:
+    defaults = dict(
         classe_risque="good",
         proba_good=0.8,
         proba_standard=0.15,
         proba_poor=0.05,
         recommandation="approuver",
-        facteurs_cles=[{"nom": "revenus_mensuels", "impact": 0.3}],
+        escalade=False,
+        facteurs_cles=[{"feature": "outstanding_debt", "impact": 0.3}],
         model_version="test",
+        n_months_used=3,
     )
+    defaults.update(overrides)
+    return ScoreResultV21(**defaults)
 
 
 @pytest.mark.asyncio
-async def test_generate_calls_ollama_and_retourne_texte_fr(mocker):
-    mock_response = mocker.Mock()
-    mock_response.json.return_value = {"response": "  Le client presente un bon profil.  "}
-    mock_response.raise_for_status = mocker.Mock()
-    mock_post = mocker.AsyncMock(return_value=mock_response)
-    mocker.patch("httpx.AsyncClient.post", mock_post)
+async def test_generate_retourne_texte_fr_et_facteurs():
+    service = ExplanationService()
 
-    service = ExplanationService(host="http://localhost:11434", model="llama3.1")
     result = await service.generate(_score())
 
-    assert result.texte_fr == "Le client presente un bon profil."
+    assert "Bon" in result.texte_fr
+    assert "approuver" in result.texte_fr
     assert result.facteurs_cles == _score().facteurs_cles
-    mock_post.assert_awaited_once()
-    _, kwargs = mock_post.call_args
-    assert kwargs["json"]["model"] == "llama3.1"
 
 
 @pytest.mark.asyncio
-async def test_generate_propage_erreur_ollama(mocker):
-    import httpx
+async def test_generate_mentionne_escalade_quand_seuil_depasse():
+    service = ExplanationService()
 
-    mock_post = mocker.AsyncMock(side_effect=httpx.ConnectError("Ollama indisponible"))
-    mocker.patch("httpx.AsyncClient.post", mock_post)
+    result = await service.generate(_score(escalade=True))
 
-    service = ExplanationService(host="http://localhost:11434", model="llama3.1")
+    assert "revue renforcée" in result.texte_fr
 
-    with pytest.raises(httpx.ConnectError):
-        await service.generate(_score())
+
+@pytest.mark.asyncio
+async def test_generate_sans_facteurs_cles():
+    service = ExplanationService()
+
+    result = await service.generate(_score(facteurs_cles=[]))
+
+    assert "Aucun facteur dominant" in result.texte_fr
+
+
+@pytest.mark.asyncio
+async def test_generate_classe_poor_recommandation_rejeter():
+    service = ExplanationService()
+
+    result = await service.generate(
+        _score(classe_risque="poor", recommandation="rejeter", proba_poor=0.7)
+    )
+
+    assert "Mauvais" in result.texte_fr
+    assert "rejeter" in result.texte_fr
