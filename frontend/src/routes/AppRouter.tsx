@@ -7,7 +7,6 @@ import { CreateClient } from '@/pages/clients/CreateClient'
 import { ImportChat } from '@/pages/projects/ImportChat'
 import { ProjectsIndex } from '@/pages/projects/ProjectsIndex'
 import { ProjectWorkspace } from '@/pages/projects/ProjectWorkspace'
-import { ResultsView } from '@/pages/projects/ResultsView'
 
 import { AppLayout } from './AppLayout'
 import { PublicLayout } from './PublicLayout'
@@ -34,7 +33,6 @@ const router = createBrowserRouter([
           { path: 'projects/:projectId', element: <ProjectWorkspace /> },
           { path: 'projects/:projectId/import', element: <ImportChat /> },
           { path: 'projects/:projectId/manual', element: <CreateClient /> },
-          { path: 'projects/:projectId/results/:resultId', element: <ResultsView /> },
         ],
       },
     ],

@@ -188,9 +188,12 @@ model BulkImport {
   uploadedBy      String // Profile.id
   projectId       String? // nullable en transition — voir migration de backfill
   fichierOriginal String
+  fichierContenu  Bytes? // octets bruts du CSV/Excel uploadé — permet un "réanalyse ce fichier"
+  // depuis le chat sans nouvel upload. Jamais exposé via l'API (absent de BulkImportOut).
   prompt          String?  @db.Text // prompt utilisateur associé à l'import (interprété via Groq)
   statut          String   @default("en_attente") // en_attente | en_cours | termine | erreur
-  nbLignesTotal   Int      @default(0)
+  nbLignesTotal   Int      @default(0) // dossiers effectivement scorés (après directive)
+  nbLignesFichier Int? // total de dossiers présents dans le fichier, avant découpe par directive
   nbSucces        Int      @default(0)
   nbErreurs       Int      @default(0)
   erreursDetail   Json?

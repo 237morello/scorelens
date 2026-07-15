@@ -23,13 +23,52 @@ from app.api.deps import (
 )
 from app.db import db
 from app.schemas.application import ApplicationCreate, ApplicationDetailOut, ApplicationOut
-from app.schemas.scoring_v2 import ClientHistoryPayload, expand_snapshot_to_history
+from app.schemas.client import ClientDetailOut
+from app.schemas.score import ScoreOut
+from app.schemas.scoring_v2 import ClientHistoryPayload, MonthlySnapshot, expand_snapshot_to_history
 from app.services.audit_service import AuditService
 from app.services.explanation_service import ExplanationService
 from app.services.scoring_service_v21 import ModelNotLoadedError, ScoringServiceV21
 from prisma.models import Profile
 
 router = APIRouter()
+
+
+def _build_client_detail(client: object | None) -> ClientDetailOut | None:
+    """Construit ClientDetailOut à partir du Client Prisma — parse le JSON
+    historiquePaiement (déjà désérialisé en dict/list par Prisma à la lecture,
+    voir prisma/_fields.py) en liste de MonthlySnapshot."""
+    if client is None:
+        return None
+    raw = client.historiquePaiement or {}
+    months = raw.get("months", [])
+    return ClientDetailOut(
+        id=client.id,
+        nom=client.nom,
+        referenceExterne=client.referenceExterne,
+        historiqueMensuel=[MonthlySnapshot.model_validate(m) for m in months],
+    )
+
+
+def _to_application_detail(application: object) -> ApplicationDetailOut:
+    """Construit ApplicationDetailOut à la main plutôt que via
+    `ApplicationDetailOut.model_validate(application)` : ce dernier tente de
+    coercer automatiquement `application.client` (objet Prisma brut) vers
+    ClientDetailOut PENDANT la validation (from_attributes), ce qui échoue car
+    la forme ne correspond pas (JSON brut vs liste MonthlySnapshot déjà
+    parsée) — d'où le ValidationError observé. Construction explicite = pas
+    d'ambiguïté, réutilisée par get_application et update_application_client."""
+    return ApplicationDetailOut(
+        id=application.id,
+        clientId=application.clientId,
+        agentId=application.agentId,
+        institutionId=application.institutionId,
+        source=application.source,
+        statut=application.statut,
+        createdAt=application.createdAt,
+        score=ScoreOut.model_validate(application.score) if application.score else None,
+        client=_build_client_detail(application.client),
+    )
 
 
 def _expand_single_snapshot(payload: ApplicationCreate) -> ClientHistoryPayload:
@@ -142,9 +181,11 @@ async def _persist_application(
     )
 
     full = await db.creditapplication.find_unique(
-        where={"id": application.id}, include={"score": {"include": {"explanation": True}}}
+        where={"id": application.id},
+        include={"client": True, "score": {"include": {"explanation": True}}},
     )
-    return ApplicationDetailOut.model_validate(full)
+    assert full is not None
+    return _to_application_detail(full)
 
 
 @router.post("", response_model=ApplicationDetailOut, status_code=status.HTTP_201_CREATED)
@@ -210,8 +251,122 @@ async def get_application(
     application_id: str, profile: Profile = Depends(get_current_profile)
 ) -> ApplicationDetailOut:
     application = await db.creditapplication.find_unique(
-        where={"id": application_id}, include={"score": {"include": {"explanation": True}}}
+        where={"id": application_id},
+        include={"client": True, "score": {"include": {"explanation": True}}},
     )
     if application is None or application.institutionId != profile.institutionId:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier introuvable")
-    return ApplicationDetailOut.model_validate(application)
+    return _to_application_detail(application)
+
+
+@router.patch("/{application_id}/client", response_model=ApplicationDetailOut)
+async def update_application_client(
+    application_id: str,
+    payload: ClientHistoryPayload,
+    profile: Profile = Depends(get_current_profile),
+    scoring: ScoringServiceV21 = Depends(get_scoring_service_v21),
+    explanation: ExplanationService = Depends(get_explanation_service),
+    audit: AuditService = Depends(get_audit_service),
+) -> ApplicationDetailOut:
+    """Modifie les données d'un client déjà scoré (drawer d'édition) et relance
+    le scoring pour ce dossier. Score/Explanation sont mis à jour EN PLACE
+    (contrainte 1:1 applicationId/scoreId du schéma), traçabilité assurée par
+    un AuditLog avant/après — même pattern que update_project (projects.py),
+    conforme à la règle de traçabilité non négociable (CLAUDE.md #1)."""
+    application = await db.creditapplication.find_unique(
+        where={"id": application_id},
+        include={"client": True, "score": {"include": {"explanation": True}}},
+    )
+    if application is None or application.institutionId != profile.institutionId:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Dossier introuvable")
+    if application.score is None or application.client is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Ce dossier n'a pas encore été scoré — impossible de le modifier.",
+        )
+
+    try:
+        score_result = scoring.predict(payload)
+    except ModelNotLoadedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Modèle v2.1 indisponible : {exc}",
+        ) from exc
+
+    donnees_avant = {
+        "client": {
+            "nom": application.client.nom,
+            "referenceExterne": application.client.referenceExterne,
+            "historiquePaiement": application.client.historiquePaiement,
+        },
+        "score": {
+            "classeRisque": application.score.classeRisque,
+            "probaGood": application.score.probaGood,
+            "probaStandard": application.score.probaStandard,
+            "probaPoor": application.score.probaPoor,
+            "recommandation": application.score.recommandation,
+        },
+    }
+
+    last = payload.historique_mensuel[-1]
+    await db.client.update(
+        where={"id": application.clientId},
+        data={
+            "nom": payload.nom,
+            "referenceExterne": payload.reference_externe,
+            "revenusMensuels": float(last.monthly_inhand_salary or 0.0),
+            "chargesMensuelles": float(last.total_emi_per_month or 0.0),
+            "historiquePaiement": Json(
+                {
+                    "version": "v2.1",
+                    "months": [s.model_dump(mode="json") for s in payload.historique_mensuel],
+                }
+            ),
+        },
+    )
+
+    explanation_result = await explanation.generate(score_result)
+
+    score = await db.score.update(
+        where={"applicationId": application.id},
+        data={
+            "classeRisque": score_result.classe_risque,
+            "probaGood": score_result.proba_good,
+            "probaStandard": score_result.proba_standard,
+            "probaPoor": score_result.proba_poor,
+            "recommandation": score_result.recommandation,
+            "modelVersion": score_result.model_version,
+        },
+    )
+    await db.explanation.update(
+        where={"scoreId": score.id},
+        data={
+            "texteFr": explanation_result.texte_fr,
+            "facteursCles": Json(explanation_result.facteurs_cles),
+        },
+    )
+
+    await audit.log(
+        user_id=profile.id,
+        action="modification",
+        entite="Score",
+        entite_id=score.id,
+        donnees_avant=donnees_avant,
+        donnees_apres={
+            "client": {"nom": payload.nom, "referenceExterne": payload.reference_externe},
+            "score": {
+                "classeRisque": score_result.classe_risque,
+                "probaGood": score_result.proba_good,
+                "probaStandard": score_result.proba_standard,
+                "probaPoor": score_result.proba_poor,
+                "recommandation": score_result.recommandation,
+            },
+        },
+    )
+
+    full = await db.creditapplication.find_unique(
+        where={"id": application.id},
+        include={"client": True, "score": {"include": {"explanation": True}}},
+    )
+    assert full is not None
+    return _to_application_detail(full)

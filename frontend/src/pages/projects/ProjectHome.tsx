@@ -131,15 +131,7 @@ export function ProjectHome() {
                         : item.fichierOriginal}
                     </div>
                     <Button asChild size="sm" variant="ghost">
-                      <Link
-                        to={
-                          item.type === 'application'
-                            ? `/app/projects/${projectId}/results/${item.id}?type=application`
-                            : `/app/projects/${projectId}/results/${item.id}?type=import`
-                        }
-                      >
-                        Voir
-                      </Link>
+                      <Link to={`/app/projects/${projectId}?focus=${item.type}:${item.id}`}>Voir</Link>
                     </Button>
                   </li>
                 ))}

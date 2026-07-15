@@ -145,7 +145,7 @@ export function CreateClient() {
       queryClient.invalidateQueries({ queryKey: ['project', projectId, 'history'] })
       queryClient.invalidateQueries({ queryKey: ['project', projectId, 'stats'] })
       if (projectId) {
-        navigate(`/app/projects/${projectId}/results/${application.id}?type=application`)
+        navigate(`/app/projects/${projectId}?focus=application:${application.id}`)
       } else {
         navigate(`/app`)
       }

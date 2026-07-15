@@ -4,6 +4,7 @@ import type { ClasseRisque } from '@/components/ScoreBadge'
 export interface ResultRow {
   id: string
   clientNom: string
+  referenceExterne?: string | null
   classeRisque: ClasseRisque
   probaGood: number
   probaStandard: number
@@ -13,6 +14,10 @@ export interface ResultRow {
 
 export interface ResultsPanelsProps {
   rows: ResultRow[]
+  /** Clés TanStack Query à invalider quand un dossier est modifié+re-scoré
+   * depuis le drawer (ouvert au clic sur une ligne) — permet à la vue
+   * appelante (sidebar résultats) de rafraîchir graphiques + table. */
+  invalidateKeys?: unknown[][]
 }
 
 /** Filtre actif sur la table — 'tous' ou une classe de risque précise. */

@@ -1,19 +1,8 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ResponsiveContainer,
-  Scatter,
-  ScatterChart,
-  Tooltip,
-  XAxis,
-  YAxis,
-  ZAxis,
-} from 'recharts'
 
+import { ChartBuilder } from '@/components/ChartBuilder'
+import { ClientDrawer } from '@/components/ClientDrawer'
 import { ScoreBadge, type ClasseRisque } from '@/components/ScoreBadge'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -30,12 +19,6 @@ import { cn } from '@/lib/utils'
 import type { ResultRow, ResultsPanelsProps, RiskFilter } from './ResultsPanels.types'
 
 const PAGE_SIZE = 10
-
-const CLASS_COLOR: Record<ClasseRisque, string> = {
-  good: 'var(--score-good)',
-  standard: 'var(--score-standard)',
-  poor: 'var(--score-poor)',
-}
 
 const CLASS_LABEL: Record<ClasseRisque, string> = {
   good: 'Good',
@@ -56,47 +39,21 @@ const RECO_CLASS: Record<string, string> = {
 }
 
 /**
- * Panneaux Résultats de la session — deux graphiques (répartition + nuage de
- * points clients) puis une table moderne filtrable, recherchable et paginée.
- * Consomme directement les lignes scorées, aucun appel réseau propre.
+ * Panneaux Résultats de la session — un constructeur de graphiques (barres /
+ * nuage / boxplot) puis une table moderne enrichie, filtrable, recherchable et
+ * paginée. Consomme directement les lignes scorées, aucun appel réseau propre.
  */
-export function ResultsPanels({ rows }: ResultsPanelsProps) {
+export function ResultsPanels({ rows, invalidateKeys = [] }: ResultsPanelsProps) {
   const [filter, setFilter] = useState<RiskFilter>('tous')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
-
-  const distribution = useMemo(() => {
-    const counts: Record<ClasseRisque, number> = { good: 0, standard: 0, poor: 0 }
-    for (const r of rows) counts[r.classeRisque] += 1
-    return (['good', 'standard', 'poor'] as ClasseRisque[]).map((c) => ({
-      classe: CLASS_LABEL[c],
-      key: c,
-      count: counts[c],
-    }))
-  }, [rows])
-
-  // Un point = un client : P(Good) en X, P(défaut) en Y, couleur = classe.
-  const scatterByClass = useMemo(() => {
-    const groups: Record<ClasseRisque, { x: number; y: number; nom: string }[]> = {
-      good: [],
-      standard: [],
-      poor: [],
-    }
-    for (const r of rows) {
-      groups[r.classeRisque].push({
-        x: +(r.probaGood * 100).toFixed(1),
-        y: +(r.probaPoor * 100).toFixed(1),
-        nom: r.clientNom,
-      })
-    }
-    return groups
-  }, [rows])
+  const [selectedApplicationId, setSelectedApplicationId] = useState<string | null>(null)
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return rows.filter((r) => {
       if (filter !== 'tous' && r.classeRisque !== filter) return false
-      if (q && !r.clientNom.toLowerCase().includes(q)) return false
+      if (q && !`${r.clientNom} ${r.referenceExterne ?? ''}`.toLowerCase().includes(q)) return false
       return true
     })
   }, [rows, filter, search])
@@ -112,88 +69,19 @@ export function ResultsPanels({ rows }: ResultsPanelsProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Panneau 1a — répartition par classe */}
+      {/* Constructeur de graphiques */}
       <Card className="p-5">
-        <div className="mb-4 flex items-baseline justify-between">
-          <h3 className="text-sm font-medium">Répartition du risque</h3>
+        <div className="mb-3 flex items-baseline justify-between">
+          <h3 className="text-sm font-medium">Graphiques</h3>
           <span className="text-muted-foreground text-xs tabular-nums">{rows.length} dossiers</span>
         </div>
-        <ResponsiveContainer width="100%" height={200}>
-          <BarChart data={distribution} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} vertical={false} />
-            <XAxis dataKey="classe" tickLine={false} axisLine={false} fontSize={12} />
-            <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} width={36} />
-            <Tooltip
-              cursor={{ fillOpacity: 0.06 }}
-              content={<BarTooltip />}
-            />
-            <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={72}>
-              {distribution.map((d) => (
-                <Cell key={d.key} fill={CLASS_COLOR[d.key]} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
+        <ChartBuilder rows={rows} />
       </Card>
 
-      {/* Panneau 1b — nuage de points clients */}
-      <Card className="p-5">
-        <div className="mb-1 flex items-baseline justify-between">
-          <h3 className="text-sm font-medium">Clients × probabilité de défaut</h3>
-          <span className="text-muted-foreground text-xs">1 point = 1 client</span>
-        </div>
-        <ResponsiveContainer width="100%" height={240}>
-          <ScatterChart margin={{ top: 12, right: 12, left: -12, bottom: 8 }}>
-            <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.15} />
-            <XAxis
-              type="number"
-              dataKey="x"
-              name="P(Good)"
-              unit="%"
-              domain={[0, 100]}
-              tickLine={false}
-              fontSize={11}
-              label={{ value: 'P(Good)', position: 'insideBottom', offset: -4, fontSize: 11 }}
-            />
-            <YAxis
-              type="number"
-              dataKey="y"
-              name="P(défaut)"
-              unit="%"
-              domain={[0, 100]}
-              tickLine={false}
-              fontSize={11}
-              width={40}
-            />
-            <ZAxis range={[42, 42]} />
-            <Tooltip cursor={{ strokeOpacity: 0.2 }} content={<ScatterTooltip />} />
-            {(['good', 'standard', 'poor'] as ClasseRisque[]).map((c) => (
-              <Scatter
-                key={c}
-                name={CLASS_LABEL[c]}
-                data={scatterByClass[c]}
-                fill={CLASS_COLOR[c]}
-                fillOpacity={0.8}
-              />
-            ))}
-          </ScatterChart>
-        </ResponsiveContainer>
-        <div className="text-muted-foreground mt-1 flex flex-wrap gap-4 text-xs">
-          {(['good', 'standard', 'poor'] as ClasseRisque[]).map((c) => (
-            <span key={c} className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm" style={{ background: CLASS_COLOR[c] }} />
-              {CLASS_LABEL[c]}
-            </span>
-          ))}
-        </div>
-      </Card>
-
-      {/* Panneau 2 — table moderne */}
+      {/* Table moderne enrichie */}
       <Card className="overflow-hidden p-0">
         <div className="flex flex-col gap-3 p-4 pb-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium">Dossiers scorés</h3>
-          </div>
+          <h3 className="text-sm font-medium">Dossiers scorés</h3>
           <div className="flex flex-wrap gap-1.5">
             {(['tous', 'good', 'standard', 'poor'] as RiskFilter[]).map((f) => (
               <button
@@ -219,7 +107,7 @@ export function ResultsPanels({ rows }: ResultsPanelsProps) {
                 setSearch(e.target.value)
                 setPage(0)
               }}
-              placeholder="Rechercher un client…"
+              placeholder="Rechercher un client ou une référence…"
               className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             />
           </div>
@@ -231,6 +119,8 @@ export function ResultsPanels({ rows }: ResultsPanelsProps) {
               <TableRow>
                 <TableHead>Client</TableHead>
                 <TableHead>Classe</TableHead>
+                <TableHead className="text-right">P(Good)</TableHead>
+                <TableHead className="text-right">P(Std)</TableHead>
                 <TableHead className="text-right">P(défaut)</TableHead>
                 <TableHead>Décision</TableHead>
               </TableRow>
@@ -238,7 +128,7 @@ export function ResultsPanels({ rows }: ResultsPanelsProps) {
             <TableBody>
               {pageRows.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-muted-foreground py-8 text-center text-sm">
+                  <TableCell colSpan={6} className="text-muted-foreground py-8 text-center text-sm">
                     Aucun dossier ne correspond à ces critères.
                   </TableCell>
                 </TableRow>
@@ -246,17 +136,39 @@ export function ResultsPanels({ rows }: ResultsPanelsProps) {
               {pageRows.map((row) => (
                 <TableRow
                   key={row.id}
-                  className={cn(row.classeRisque === 'poor' && 'bg-score-poor-bg/40')}
+                  onClick={() => setSelectedApplicationId(row.id)}
+                  className={cn(
+                    'cursor-pointer',
+                    row.classeRisque === 'poor' && 'bg-score-poor-bg/40',
+                  )}
                 >
-                  <TableCell className="font-medium">{row.clientNom}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">{row.clientNom}</div>
+                    {row.referenceExterne && (
+                      <div className="text-muted-foreground text-[11px] tabular-nums">
+                        {row.referenceExterne}
+                      </div>
+                    )}
+                  </TableCell>
                   <TableCell>
                     <ScoreBadge classeRisque={row.classeRisque} size="sm" />
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
+                    {(row.probaGood * 100).toFixed(1)}%
+                  </TableCell>
+                  <TableCell className="text-muted-foreground text-right tabular-nums">
+                    {(row.probaStandard * 100).toFixed(1)}%
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">
                     {(row.probaPoor * 100).toFixed(1)}%
                   </TableCell>
                   <TableCell>
-                    <span className={cn('text-xs font-medium', RECO_CLASS[row.recommandation] ?? 'text-muted-foreground')}>
+                    <span
+                      className={cn(
+                        'text-xs font-medium',
+                        RECO_CLASS[row.recommandation] ?? 'text-muted-foreground',
+                      )}
+                    >
                       {RECO_LABEL[row.recommandation] ?? row.recommandation}
                     </span>
                   </TableCell>
@@ -293,14 +205,18 @@ export function ResultsPanels({ rows }: ResultsPanelsProps) {
           </div>
         </div>
       </Card>
+
+      <ClientDrawer
+        applicationId={selectedApplicationId}
+        open={!!selectedApplicationId}
+        onOpenChange={(next) => !next && setSelectedApplicationId(null)}
+        invalidateKeys={invalidateKeys}
+      />
     </div>
   )
 }
 
-function PagerButton({
-  children,
-  ...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+function PagerButton({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
@@ -309,29 +225,6 @@ function PagerButton({
     >
       {children}
     </button>
-  )
-}
-
-function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload: { classe: string; count: number } }[] }) {
-  if (!active || !payload?.length) return null
-  const d = payload[0].payload
-  return (
-    <div className="border-border bg-popover text-popover-foreground rounded-md border px-2.5 py-1.5 text-xs shadow-md">
-      <span className="font-medium">{d.classe}</span> · <span className="tabular-nums">{d.count} dossiers</span>
-    </div>
-  )
-}
-
-function ScatterTooltip({ active, payload }: { active?: boolean; payload?: { payload: { nom: string; x: number; y: number } }[] }) {
-  if (!active || !payload?.length) return null
-  const d = payload[0].payload
-  return (
-    <div className="border-border bg-popover text-popover-foreground rounded-md border px-2.5 py-1.5 text-xs shadow-md">
-      <div className="font-medium">{d.nom}</div>
-      <div className="text-muted-foreground tabular-nums">
-        P(Good) {d.x}% · P(défaut) {d.y}%
-      </div>
-    </div>
   )
 }
 

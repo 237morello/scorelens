@@ -2,7 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.scoring_v2 import CreditMix, PaymentBehaviour, PaymentOfMinAmount
+from app.schemas.scoring_v2 import CreditMix, MonthlySnapshot, PaymentBehaviour, PaymentOfMinAmount
 
 
 class ClientFeatures(BaseModel):
@@ -48,3 +48,17 @@ class ClientOut(BaseModel):
     created_at: datetime = Field(alias="createdAt")
 
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+
+
+class ClientDetailOut(BaseModel):
+    """Détail complet d'un client, historique mensuel inclus — utilisé par le
+    drawer d'édition (GET /api/applications/{id}). Construit manuellement dans
+    la route à partir de Client.historiquePaiement (pas de from_attributes :
+    le JSON stocké ne correspond pas 1:1 aux champs Prisma)."""
+
+    id: str
+    nom: str
+    reference_externe: str | None = Field(default=None, alias="referenceExterne")
+    historique_mensuel: list[MonthlySnapshot] = Field(alias="historiqueMensuel")
+
+    model_config = ConfigDict(populate_by_name=True)

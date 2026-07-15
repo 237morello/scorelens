@@ -3,7 +3,7 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.client import ClientCreate
+from app.schemas.client import ClientCreate, ClientDetailOut
 from app.schemas.score import ScoreOut
 
 
@@ -46,3 +46,6 @@ class ApplicationDetailOut(ApplicationOut):
     """Réponse du flux A — dossier + résultat de scoring dans la même charge utile."""
 
     score: ScoreOut | None = None
+    # Détail client (historique mensuel inclus) — peuplé manuellement par la route,
+    # utilisé par le drawer d'édition. None tant que non explicitement demandé.
+    client: ClientDetailOut | None = None

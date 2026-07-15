@@ -44,8 +44,59 @@ export interface Application {
   createdAt: string
 }
 
+export type CreditMix = 'Bad' | 'Standard' | 'Good'
+export type PaymentOfMinAmount = 'No' | 'Yes'
+export type PaymentBehaviour =
+  | 'High_spent_Large_value_payments'
+  | 'High_spent_Medium_value_payments'
+  | 'High_spent_Small_value_payments'
+  | 'Low_spent_Large_value_payments'
+  | 'Low_spent_Medium_value_payments'
+  | 'Low_spent_Small_value_payments'
+export type Month =
+  | 'January' | 'February' | 'March' | 'April' | 'May' | 'June'
+  | 'July' | 'August' | 'September' | 'October' | 'November' | 'December'
+
+/** Un mois d'historique client — miroir de MonthlySnapshot (backend/app/schemas/scoring_v2.py).
+ * Tous les champs sont optionnels sauf `month`. ⚠️ Champs volontairement en snake_case : ce
+ * schéma backend n'a pas d'alias camelCase (il sert aussi au parsing des colonnes CSV brutes,
+ * ne pas y toucher sans validation — CLAUDE.md #3, prétraitement du modèle). */
+export interface MonthlySnapshot {
+  month: Month
+  age?: number | null
+  annual_income?: number | null
+  monthly_inhand_salary?: number | null
+  outstanding_debt?: number | null
+  credit_utilization_ratio?: number | null
+  delay_from_due_date?: number | null
+  num_of_delayed_payment?: number | null
+  credit_history_months?: number | null
+  interest_rate?: number | null
+  num_credit_inquiries?: number | null
+  num_bank_accounts?: number | null
+  num_credit_card?: number | null
+  num_of_loan?: number | null
+  total_emi_per_month?: number | null
+  monthly_balance?: number | null
+  changed_credit_limit?: number | null
+  credit_mix?: CreditMix | null
+  payment_of_min_amount?: PaymentOfMinAmount | null
+  payment_behaviour?: PaymentBehaviour | null
+  occupation?: string | null
+  type_of_loan?: string | null
+}
+
+/** Détail complet d'un client — historique mensuel inclus, utilisé par le drawer d'édition. */
+export interface ClientDetail {
+  id: string
+  nom: string
+  referenceExterne: string | null
+  historiqueMensuel: MonthlySnapshot[]
+}
+
 export interface ApplicationDetail extends Application {
   score: Score | null
+  client: ClientDetail | null
 }
 
 export interface BulkImport {
@@ -57,10 +108,16 @@ export interface BulkImport {
   prompt: string | null
   statut: 'en_attente' | 'en_cours' | 'termine' | 'erreur'
   nbLignesTotal: number
+  /** Total de dossiers du fichier avant découpe par directive (null si non renseigné). */
+  nbLignesFichier: number | null
   nbSucces: number
   nbErreurs: number
   erreursDetail: Record<string, unknown>[] | null
   createdAt: string
+  /** Directive de scoring parsée du prompt — présente seulement dans la réponse de création. */
+  rowLimit?: number | null
+  rowOffset?: number | null
+  sampleSize?: number | null
 }
 
 export interface Project {
